@@ -8,9 +8,10 @@ exclusively downstream by the canonical registry plus approved
 evidence plus the frozen V1-V7 gate.
 
 Provider selection lives outside the domain: orchestration depends
-on the :class:`OCRProvider` protocol, and only the deterministic
-:class:`FakeOCRProvider` ships here. No vendor SDK is imported, and
-no provider secret is accepted, stored, or returned anywhere.
+on the :class:`OCRProvider` protocol. Concrete adapters (local
+Tesseract, OCR.space, and the deterministic test fake) are selected
+by application configuration. No vendor SDK is imported, and no
+provider secret is accepted, stored, or returned anywhere.
 """
 
 from __future__ import annotations

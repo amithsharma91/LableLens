@@ -89,6 +89,19 @@ class OCRService:
         )
         self._providers = dict(providers or {})
 
+    def has_provider(self, provider_name: str) -> bool:
+        """True when a provider with this name is configured.
+
+        The upload route uses this to tell "this deployment cannot do
+        OCR" apart from "this provider failed", because the first is a
+        configuration state and the second is a transient failure.
+        """
+        return provider_name in self._providers
+
+    def provider_names(self) -> list:
+        """The configured provider names (never their credentials)."""
+        return sorted(self._providers)
+
     # -- ingest ----------------------------------------------------------
 
     async def register_result(
@@ -127,6 +140,7 @@ class OCRService:
         document_id: str,
         *,
         document_locator: Optional[str] = None,
+        content: Optional[bytes] = None,
         run_id: Optional[str] = None,
         owner: Optional[str] = None,
         role: str = "service",
@@ -135,6 +149,11 @@ class OCRService:
 
         The provider runs before any write, so a provider failure
         leaves no partial rows behind.
+
+        `content` carries the document bytes in memory when the caller
+        uploaded them. They are handed to the provider and never
+        persisted: the stored run carries the transcription and its
+        provenance, not the document.
         """
         try:
             provider = self._providers[provider_name]
@@ -145,6 +164,7 @@ class OCRService:
             result = await provider.extract(OCRDocument(
                 document_id=document_id,
                 locator=document_locator,
+                content=content,
             ))
         except ProviderFailure:
             raise

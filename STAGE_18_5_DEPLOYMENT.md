@@ -54,7 +54,8 @@ env values, never printed; `set -x` stays off).
 
 ## 4. Docker image details
 
-`backend/Dockerfile` (`python:3.13-slim`): system CA certs only;
+`backend/Dockerfile` (`python:3.13-slim`): system CA certificates plus
+Tesseract (`tesseract-ocr`, `tesseract-ocr-eng`);
 `pip install /srv/backend` WITHOUT the `[test]` extra (pytest
 stays out of the image); `backend/app`, `backend/migrations`,
 and `snapshots/` copied to preserve the repo-relative layout the
@@ -70,9 +71,13 @@ build + base/test extras split were validated locally).
 
 Non-secret (plain env): `ENVIRONMENT=production`,
 `ALLOWED_ORIGINS=` (empty until the Vercel origin exists),
-`LOG_LEVEL=info`. Secrets (Secret Manager only, referenced by
+`LOG_LEVEL=info`, and the OCR selection settings when local OCR is
+used: `OCR_PROVIDER=tesseract`, `OCR_TESSERACT_BINARY`,
+`OCR_TESSERACT_MAX_CONCURRENCY=1`, `OCR_TESSERACT_TIMEOUT_SECONDS`.
+Secrets (Secret Manager only, referenced by
 `--update-secrets`): `DATABASE_URL` (service-role/owner URL with
-`?ssl=require`), `SUPABASE_URL`, optionally `OCR_SPACE_API_KEY`.
+`?ssl=require`), `SUPABASE_URL`, and optionally `OCR_SPACE_API_KEY`
+when `OCR_PROVIDER=ocr_space`.
 `DEV_API_TOKENS` must be absent (the app refuses to boot with it
 under production). No `SUPABASE_JWT_*` overrides are needed:
 issuer/JWKS derive from `SUPABASE_URL`.
@@ -331,13 +336,30 @@ limiter — documented here and in code, not silently assumed.
 ## 13. OCR provider configuration
 
 Unconfigured by default: the app deploys and serves fully on
-the client-text path (`provider: "client"` + FakeOCRProvider
-where injected). With `OCR_SPACE_API_KEY` set, `serve.py`
-injects `{"ocr-space": …}`; the key never appears in output,
-logs, rows, or docs. Live smoke (exactly one controlled call)
-happens only if an operator sets the key AND runs
+the client-text path. `app.serve` builds exactly one provider
+from `OCR_PROVIDER`, with no automatic fallback:
+
+- `tesseract` — local executable (included in the image), always
+  invoked as `tesseract <temp-file> stdout -l eng`. `osd` is never
+  used as a recognition language. One job and one OpenMP thread by
+  default on a small VM.
+- `ocr_space` — hosted OCR.space; requires `OCR_SPACE_API_KEY`.
+- `unavailable` — no image OCR, explicitly.
+
+An unset `OCR_PROVIDER` plus a non-empty `OCR_SPACE_API_KEY`
+preserves the earlier OCR.space behavior. An unknown value, or
+`ocr_space` without a key, fails startup rather than silently
+switching providers. Keys never appear in output, logs, rows, or
+docs. Live OCR.space smoke (exactly one controlled call) happens
+only if an operator sets the key AND runs
 `app.cli.ocr_provider_smoke` explicitly. Not configured here;
 reported as NOT CONFIGURED, never as success.
+
+The upload route accepts PNG, JPEG, or WebP up to 5 MiB decoded
+(8 MiB request body). A reverse proxy in front of the API must allow
+at least 8 MiB; Nginx defaults to 1 MiB and would reject the upload
+before FastAPI sees it. Keep one worker and concurrency 1 on a
+~954 MiB instance.
 
 ## 14. Smoke tests
 

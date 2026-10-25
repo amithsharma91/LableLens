@@ -27,6 +27,14 @@ input {
   box-sizing: border-box;
 }
 
+textarea {
+  width: 100%;
+  padding: 0.5rem;
+  margin-top: 0.25rem;
+  box-sizing: border-box;
+  font: inherit;
+}
+
 button {
   margin-top: 1rem;
   padding: 0.5rem 1rem;
@@ -35,4 +43,55 @@ button {
 [role='alert'] {
   border-left: 4px solid currentColor;
   padding-left: 0.75rem;
+}
+
+table.facts {
+  border-collapse: collapse;
+  margin-top: 0.5rem;
+  width: 100%;
+}
+
+table.facts caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 0.25rem;
+}
+
+table.facts th,
+table.facts td {
+  border-bottom: 1px solid currentColor;
+  padding: 0.35rem 0.5rem 0.35rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+ul.matches {
+  padding-left: 1.1rem;
+}
+
+.withheld {
+  font-size: 0.95em;
+}
+
+.original-text {
+  white-space: pre-wrap;
+}
+
+.file-hint,
+.run-meta,
+.correction-reason {
+  font-size: 0.9em;
+}
+
+.unverified {
+  font-size: 0.95em;
+}
+
+.verification-reason,
+.request-id {
+  font-size: 0.9em;
+}
+
+.gate-results {
+  margin-top: 0.5rem;
 }

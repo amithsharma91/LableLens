@@ -155,6 +155,7 @@ ERROR_RESPONSES = {
     403: {"description": "Forbidden", "model": ErrorResponse},
     404: {"description": "Not found", "model": ErrorResponse},
     409: {"description": "Conflict", "model": ErrorResponse},
+    413: {"description": "Payload too large", "model": ErrorResponse},
     422: {"description": "Validation error", "model": ErrorResponse},
     429: {"description": "Rate limited", "model": ErrorResponse},
     500: {"description": "Internal error", "model": ErrorResponse},

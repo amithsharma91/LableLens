@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional
 from uuid import UUID
 
+from app.services.ocr_upload import MAX_BASE64_CHARS
+
 
 class OCRIngestRequest(BaseModel):
     """Record one OCR extraction (client text or provider run)."""
@@ -37,3 +39,25 @@ class OCRCorrectionRequest(BaseModel):
 
     corrected_text: str = Field(min_length=1, max_length=20000)
     reason: str = Field(min_length=1, max_length=2000)
+
+
+class OCRUploadRequest(BaseModel):
+    """A label image, sent as base64 inside the JSON body.
+
+    The image bytes never reach a database row and never reach a log
+    line. The DECLARED content type is only a claim: the server
+    decides the real type from the file's own signature, and refuses a
+    file whose bytes disagree with the claim.
+
+    The base64 length is bounded so an oversized payload is rejected
+    before it is decoded. The decoded size is bounded again in
+    `app.services.ocr_upload`.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(min_length=1, max_length=512)
+    provider: Optional[str] = Field(
+        default=None, min_length=1, max_length=120)
+    content_type: str = Field(min_length=1, max_length=120)
+    content_base64: str = Field(min_length=1, max_length=MAX_BASE64_CHARS)

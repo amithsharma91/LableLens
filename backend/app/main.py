@@ -253,6 +253,19 @@ def create_app(
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
     )
+    # Body-size guard is added as the OUTERMOST middleware so the body is
+    # rejected before ServiceScope opens a database connection or CORS
+    # answers a preflight. Last-added is outermost.
+    from app.middleware.body_size import (
+        OCR_UPLOAD_MAX_BODY_BYTES,
+        OCR_UPLOAD_PATH,
+        BodySizeLimitMiddleware,
+    )
+    application.add_middleware(
+        BodySizeLimitMiddleware,
+        path_max_bytes={OCR_UPLOAD_PATH: OCR_UPLOAD_MAX_BODY_BYTES},
+    )
+
     application.add_middleware(RequestIdMiddleware)
     register_handlers(application)
 

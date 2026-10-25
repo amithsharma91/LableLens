@@ -20,9 +20,14 @@ from app.api.dependencies import ocr_service
 from app.api.errors import ERROR_RESPONSES, ApiError
 from app.api.limits import limited
 from app.schemas.common import MetaResponse
-from app.schemas.ocr import OCRCorrectionRequest, OCRIngestRequest
+from app.schemas.ocr import (
+    OCRCorrectionRequest,
+    OCRIngestRequest,
+    OCRUploadRequest,
+)
 from app.services import errors as _service_errors
 from app.services.ocr_provider import OCRResult, ProviderFailure
+from app.services.ocr_upload import UploadRejected, UploadTooLarge, decode_upload
 from app.services.rate_limit import RateLimitAction
 
 router = APIRouter()
@@ -110,6 +115,86 @@ async def create_ocr_run(
                 owner=principal.subject,
                 role="service",
             )
+    except ProviderFailure as exc:
+        raise ApiError(503, "OCR_PROVIDER_UNAVAILABLE", str(exc))
+    except _service_errors.ServiceError as exc:
+        raise ApiError(422, "VALIDATION_ERROR", str(exc))
+    data = _run_view(run)
+    return {"data": data, "meta": _meta(request).model_dump()}
+
+
+@router.post(
+    "/ocr/runs/upload",
+    response_model=dict,
+    status_code=201,
+    summary="Upload a label image and extract its text with a provider",
+    responses={
+        401: ERROR_RESPONSES[401],
+        413: ERROR_RESPONSES[413],
+        422: ERROR_RESPONSES[422],
+        429: ERROR_RESPONSES[429],
+        500: ERROR_RESPONSES[500],
+        503: ERROR_RESPONSES[503],
+    },
+)
+async def upload_ocr_run(
+    payload: OCRUploadRequest,
+    request: Request,
+    principal: Principal = Depends(
+        limited(RateLimitAction.OBSERVATION_CREATE)
+    ),
+):
+    """Extract a label image, then persist the run.
+
+    The image bytes are validated, handed to the provider and dropped.
+    They are never written to a row, never logged, and never echoed in
+    an error message. The stored run carries the transcription and its
+    provenance, exactly like a run recorded from another source.
+    """
+    service = _service(request)
+    try:
+        content, _detected = decode_upload(
+            payload.content_base64, payload.content_type)
+    except UploadTooLarge as exc:
+        raise ApiError(413, "REQUEST_TOO_LARGE", str(exc))
+    except UploadRejected as exc:
+        raise ApiError(422, "VALIDATION_ERROR", str(exc))
+
+    provider_name = payload.provider
+    if provider_name is None:
+        configured = service.provider_names()
+        if len(configured) != 1:
+            detail = (
+                "no OCR provider is configured on this deployment"
+                if not configured else
+                "multiple OCR providers are configured; name one explicitly"
+            )
+            raise ApiError(503, "OCR_PROVIDER_UNAVAILABLE", detail)
+        provider_name = configured[0]
+
+    if not service.has_provider(provider_name):
+        # A configuration state, not a transient failure: this
+        # deployment cannot do OCR at all.
+        raise ApiError(
+            503,
+            "OCR_PROVIDER_UNAVAILABLE",
+            "the ocr provider %r is not configured on this deployment"
+            % provider_name,
+        )
+
+    try:
+        run = await service.extract_with(
+            provider_name,
+            payload.document_id,
+            content=content,
+            run_id=(
+                str(payload.run_id)
+                if getattr(payload, "run_id", None) is not None
+                else None
+            ),
+            owner=principal.subject,
+            role="service",
+        )
     except ProviderFailure as exc:
         raise ApiError(503, "OCR_PROVIDER_UNAVAILABLE", str(exc))
     except _service_errors.ServiceError as exc:

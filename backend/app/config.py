@@ -100,14 +100,23 @@ class Settings(BaseSettings):
     rate_limit_max_keys: int = _int_env("RATE_LIMIT_MAX_KEYS", 10_000)
 
     # -- OCR provider (Stage 17) -------------------------------------
-    # A real OCR vendor is intentionally unwired by default: no key,
-    # no calls. When set, the OCR.space adapter authenticates with
-    # this key only; the key is never logged, returned, or persisted.
+    # Explicit selection: tesseract, ocr_space, or unavailable. With
+    # no explicit selection, a non-empty OCR.space key preserves the
+    # Stage 17 behavior; with neither, OCR is unavailable.
+    ocr_provider: str = os.getenv("OCR_PROVIDER", "")
     ocr_space_api_key: str = os.getenv("OCR_SPACE_API_KEY", "")
     ocr_space_endpoint: str = os.getenv(
         "OCR_SPACE_ENDPOINT",
         "https://api.ocr.space/parse/image",
     )
+    # Local executable settings. English is fixed in the adapter;
+    # OSD is never used as a recognition language.
+    ocr_tesseract_binary: str = os.getenv(
+        "OCR_TESSERACT_BINARY", "tesseract")
+    ocr_tesseract_max_concurrency: int = _int_env(
+        "OCR_TESSERACT_MAX_CONCURRENCY", 1)
+    ocr_tesseract_timeout_seconds: float = _float_env(
+        "OCR_TESSERACT_TIMEOUT_SECONDS", 30.0)
 
     # -- Canonical entity registration (service-role import) ----------
     # Interlock: the import refuses to run unless this is set to the

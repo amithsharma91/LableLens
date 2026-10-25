@@ -63,6 +63,7 @@ Install these before doing anything else.
 Optional but recommended:
 
 - **Docker** — for running a local Postgres instance without touching Supabase
+- **Tesseract 5** with `eng` traineddata — optional, for local image OCR
 - A Supabase project (free tier works) for the shared dev/staging database
 
 ---
@@ -105,9 +106,13 @@ DATABASE_URL=postgresql+asyncpg://user:password@host:5432/labellens
 SUPABASE_URL=https://<project>.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=<key>
 
-# OCR
-OCR_PROVIDER=local           # "local" uses Tesseract; "google" uses Vision API
-GOOGLE_VISION_API_KEY=       # leave blank when OCR_PROVIDER=local
+# OCR (optional; select exactly one provider, no fallback)
+#   tesseract | ocr_space | unavailable
+#OCR_PROVIDER=tesseract
+#OCR_TESSERACT_BINARY=/usr/bin/tesseract
+#OCR_TESSERACT_MAX_CONCURRENCY=1
+#OCR_TESSERACT_TIMEOUT_SECONDS=30
+#OCR_SPACE_API_KEY=<ocr-space-key>
 
 # Chemistry / external lookups
 PUBCHEM_BASE_URL=https://pubchem.ncbi.nlm.nih.gov/rest/pug
@@ -126,6 +131,33 @@ NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
 ```
 
 > **Free-first rule:** before adding any paid API key, check whether a free or local alternative exists, verify current rate limits, and estimate actual usage. Do not make continuous paid inference an architectural requirement.
+
+### OCR and image upload
+
+The OCR upload route accepts PNG, JPEG, or WebP up to **5 MiB** and
+caps the whole upload body at 8 MiB. Text extraction is English-only
+with Tesseract and never silently falls back to another provider.
+
+```bash
+# Ubuntu/Debian
+sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
+tesseract --list-langs        # must include eng; osd is not used
+
+OCR_PROVIDER=tesseract
+OCR_TESSERACT_BINARY=/usr/bin/tesseract
+OCR_TESSERACT_MAX_CONCURRENCY=1
+OCR_TESSERACT_TIMEOUT_SECONDS=30
+```
+
+`OCR_PROVIDER=ocr_space` uses the hosted provider and requires
+`OCR_SPACE_API_KEY`; `OCR_PROVIDER=unavailable` disables image OCR.
+With `OCR_PROVIDER` unset, a non-empty `OCR_SPACE_API_KEY` keeps the
+original OCR.space behavior. An unknown value, or `ocr_space` without a
+key, fails startup rather than switching providers.
+
+The uploaded image is processed and discarded: it is not written to a
+row and not logged. The local adapter uses a private temporary file and
+deletes it on success, failure, timeout, and cancellation.
 
 ---
 

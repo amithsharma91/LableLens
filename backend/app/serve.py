@@ -74,16 +74,9 @@ def app_from_env(*, config=None):
     # across scale-to-zero idle periods; per-request scope already
     # opens exactly one connection, so nothing is lost.
     engine = create_async_engine(database_url, poolclass=NullPool)
-    providers = None
-    if config.ocr_space_api_key.strip():
-        from app.services.ocr_space import OCRSpaceProvider
+    from app.services.ocr_providers import build_configured_ocr_providers
 
-        providers = {
-            "ocr-space": OCRSpaceProvider(
-                config.ocr_space_api_key.strip(),
-                endpoint=config.ocr_space_endpoint,
-            )
-        }
+    providers = build_configured_ocr_providers(config)
     application = create_app(
         engine=engine, ocr_providers=providers, config=config)
     _wrap_lifespan(application, engine, database_url)

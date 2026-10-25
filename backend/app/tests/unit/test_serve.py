@@ -25,12 +25,16 @@ def _config(monkeypatch, env):
         "SUPABASE_JWT_ISSUER",
         "SUPABASE_JWT_JWKS_URL",
         "SUPABASE_JWT_AUDIENCE",
+        "OCR_PROVIDER",
         "OCR_SPACE_API_KEY",
+        "OCR_TESSERACT_BINARY",
+        "OCR_TESSERACT_MAX_CONCURRENCY",
+        "OCR_TESSERACT_TIMEOUT_SECONDS",
     ):
         monkeypatch.delenv(key, raising=False)
     for key, value in env.items():
         monkeypatch.setenv(key, value)
-    return Settings()
+    return Settings(_env_file=None)
 
 
 def test_missing_database_url_fails_clearly(monkeypatch):

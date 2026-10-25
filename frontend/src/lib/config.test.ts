@@ -42,7 +42,43 @@ describe('readPublicConfig', () => {
     expect(readPublicConfig(VALID)).toEqual({
       supabaseUrl: VALID_URL,
       supabaseAnonKey: VALID.VITE_SUPABASE_ANON_KEY,
+      apiBaseUrl: '',
     });
+  });
+
+  it('defaults the API base URL to the same origin', () => {
+    const config = readPublicConfig(VALID);
+    expect(config.apiBaseUrl).toBe('');
+  });
+
+  it('accepts a configured API base URL', () => {
+    for (const base of [
+      'https://api.example.com',
+      'http://localhost:8000',
+    ]) {
+      expect(
+        readPublicConfig({ ...VALID, VITE_API_BASE_URL: base }).apiBaseUrl,
+      ).toBe(base);
+    }
+  });
+
+  it('refuses an API base URL that is not usable', () => {
+    for (const bad of [
+      'http://api.example.com',
+      'javascript:alert(1)',
+      '//evil.test',
+      'api.example.com',
+    ]) {
+      expect(() =>
+        readPublicConfig({ ...VALID, VITE_API_BASE_URL: bad }),
+      ).toThrow(ConfigError);
+    }
+  });
+
+  it('treats a blank API base URL as unset', () => {
+    expect(
+      readPublicConfig({ ...VALID, VITE_API_BASE_URL: '   ' }).apiBaseUrl,
+    ).toBe('');
   });
 
   it('rejects a missing URL', () => {
@@ -106,6 +142,7 @@ describe('readPublicConfig', () => {
     expect(readPublicConfig({ ...VALID, VITE_SUPABASE_ANON_KEY: legacy })).toEqual({
       supabaseUrl: VALID_URL,
       supabaseAnonKey: legacy,
+      apiBaseUrl: '',
     });
   });
 });

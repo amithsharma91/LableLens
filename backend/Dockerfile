@@ -20,9 +20,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /srv
 
-# System deps kept to the minimum (TLS for Supabase/JWKS/OCR).
+# System deps kept to the minimum (TLS for Supabase/JWKS/OCR, plus
+# the local Tesseract executable and English traineddata).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        tesseract-ocr \
+        tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*
 
 # Dependencies and code install in one layer: the wheel build
